@@ -15,7 +15,7 @@ Last updated: 2026-02-03
 ## Project Structure
 
 ```
-finance-report/ (will be renamed)
+blueboy-turqoise/
 ├── .claude/              # Claude Code configuration
 ├── app/                  # Next.js App Router pages
 │   ├── page.tsx         # Homepage with hero + featured products
