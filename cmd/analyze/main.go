@@ -68,14 +68,6 @@ func main() {
 		lastType = ctype
 
 		status := "✓"
-		if avg > budget && budget > 0 {
-			status := "⚠️"
-			_ = status
-		} else if avg > budget*0.8 && budget > 0 {
-			status := "⚡"
-			_ = status
-		}
-
 		diff := budget - avg
 		diffStr := ""
 		if budget > 0 {
@@ -84,6 +76,10 @@ func main() {
 			} else {
 				diffStr = fmt.Sprintf("-$%.0f", -diff)
 				status = "⚠️"
+			}
+			// Near budget warning (80-100%)
+			if avg > budget*0.8 && avg <= budget {
+				status = "⚡"
 			}
 		}
 

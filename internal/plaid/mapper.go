@@ -61,6 +61,11 @@ func (cm *CategoryMapping) MapTransaction(pt PlaidTransaction, localAccountID in
 
 // MapCategory maps a Plaid transaction to a local category ID
 func (cm *CategoryMapping) MapCategory(pt PlaidTransaction) int64 {
+	// Merchant name overrides - fix known Plaid misclassifications
+	if catID := cm.mapByMerchantName(pt); catID > 0 {
+		return catID
+	}
+
 	// Try detailed category first
 	if pt.DetailedCategory != "" {
 		if catID := cm.mapDetailedCategory(pt.DetailedCategory); catID > 0 {
@@ -76,6 +81,26 @@ func (cm *CategoryMapping) MapCategory(pt PlaidTransaction) int64 {
 	}
 
 	return 0 // Uncategorized
+}
+
+// mapByMerchantName handles merchant-specific overrides for known Plaid misclassifications
+func (cm *CategoryMapping) mapByMerchantName(pt PlaidTransaction) int64 {
+	name := strings.ToUpper(pt.Name)
+
+	var localName string
+	switch {
+	// Synchrony Bank is a store credit card company (Amazon, Lowe's, etc.)
+	// Plaid sometimes misclassifies these as car loans
+	case strings.Contains(name, "SYNCHRONY BANK"):
+		localName = "CC Payment"
+
+	// Add other merchant overrides here as needed
+
+	default:
+		return 0
+	}
+
+	return cm.getCategoryID(localName)
 }
 
 // mapDetailedCategory maps Plaid's personal_finance_category.detailed to local category
