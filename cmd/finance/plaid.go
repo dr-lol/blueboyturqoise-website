@@ -295,6 +295,14 @@ var plaidSyncCmd = &cobra.Command{
 		} else if alertsSent > 0 {
 			fmt.Printf("📢 Sent %d budget alert(s) to Discord\n\n", alertsSent)
 		}
+
+		// Check transaction-related alerts (large transactions, low balance, bills, savings, milestones)
+		sinceDate := time.Now().AddDate(0, 0, -7) // Check last 7 days of transactions
+		if alertsSent, err := alerts.CheckAllTransactionAlerts(sinceDate); err != nil {
+			fmt.Printf("Warning: failed to check transaction alerts: %v\n", err)
+		} else if alertsSent > 0 {
+			fmt.Printf("📢 Sent %d additional alert(s) to Discord\n\n", alertsSent)
+		}
 	},
 }
 

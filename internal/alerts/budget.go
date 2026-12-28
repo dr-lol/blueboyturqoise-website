@@ -140,8 +140,11 @@ func RecordAlertSent(category, thresholdType string, periodStart time.Time) erro
 // CheckBudgetAlerts checks all budget categories and sends alerts as needed
 // Returns the number of alerts sent and any error
 func CheckBudgetAlerts() (int, error) {
-	// Check if Discord webhook is configured
-	webhookURL := os.Getenv("DISCORD_WEBHOOK_URL")
+	// Check if Discord webhook is configured (check both new and legacy env vars)
+	webhookURL := os.Getenv("DISCORD_WEBHOOK_ALERTS")
+	if webhookURL == "" {
+		webhookURL = os.Getenv("DISCORD_WEBHOOK_URL")
+	}
 	if webhookURL == "" {
 		return 0, nil // Silently skip if not configured
 	}

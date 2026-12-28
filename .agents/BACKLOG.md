@@ -14,6 +14,7 @@ Items ready for development, in priority order.
 
 | ID | Priority | Type | Title | Acceptance Criteria | Added |
 |----|----------|------|-------|---------------------|-------|
+| FEAT-015 | P2 | Feature | Weekly Summary | Sunday night digest: spending, budget status, goal progress (info channel). Needs scheduler. | 2026-12-28 |
 | ENH-001 | P2 | Enhancement | Plaid integration review | Code review by Domain Reviewer, verify financial calculations | 2026-12-28 |
 | BUG-001 | P2 | Bug | Verify Plaid transaction sign handling | Credit cards should show negative for debt | 2026-12-28 |
 | ENH-002 | P3 | Enhancement | Add unit tests for pay period calculation | Test edge cases: dates before ref, boundary dates, different period lengths | 2026-12-28 |
@@ -52,6 +53,8 @@ Lower priority items or ideas not yet fully specified.
 |----|------|-------|-------|-------|
 | ICE-001 | Enhancement | Additional retailers | Support for more stores (GameStop, Amazon, etc.) | 2026-12-28 |
 | ICE-009 | Feature | Walmart manual itemizer | Manual entry or Claude.ai web agent integration for receipt splitting | 2026-12-28 |
+| ICE-010 | Integration | Plaid for SoFi | Connect SoFi savings account via Plaid for balance/transfer alerts | 2026-12-28 |
+| ICE-011 | Integration | Plaid for Robinhood | Connect Robinhood brokerage via Plaid for balance/milestone alerts | 2026-12-28 |
 | ICE-002 | Feature | Export to PDF | Generate PDF reports for accountant | 2026-12-28 |
 | ICE-003 | Feature | Mobile view | Responsive design for phone access | 2026-12-28 |
 | ICE-004 | Feature | Income opportunity analysis | Skills monetization, passive income research | 2026-12-28 |
@@ -66,6 +69,13 @@ Lower priority items or ideas not yet fully specified.
 
 | ID | Type | Title | Completed |
 |----|------|-------|-----------|
+| ENH-006 | Enhancement | Refactor alerts for two channels | 2026-12-28 |
+| FEAT-009 | Feature | Large Transaction Alerts | 2026-12-28 |
+| FEAT-010 | Feature | Low Balance Alerts | 2026-12-28 |
+| FEAT-011 | Feature | Bill Payment Alerts | 2026-12-28 |
+| FEAT-012 | Feature | Savings Transfer Alerts | 2026-12-28 |
+| FEAT-013 | Feature | Goal Milestone Alerts | 2026-12-28 |
+| FEAT-014 | Feature | Savings Milestone Alerts | 2026-12-28 |
 | FEAT-005 | Feature | Budget Breach Notifications | 2026-12-28 |
 | BUG-002 | Bug | Fix LOAN_PAYMENTS category mapping | 2026-12-28 |
 | FEAT-001 | Feature | Insights tab | 2026-12-28 |

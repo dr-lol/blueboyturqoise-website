@@ -80,6 +80,13 @@ cmd/finance/plaid.go                  - Integration point (line ~290)
 
 | ID | Title | Completed | Notes |
 |----|-------|-----------|-------|
+| ENH-006 | Two-channel Discord alerts | 2026-12-28 | DISCORD_WEBHOOK_ALERTS + DISCORD_WEBHOOK_INFO support |
+| FEAT-009 | Large Transaction Alerts | 2026-12-28 | Alerts channel for txns >= $500 |
+| FEAT-010 | Low Balance Alerts | 2026-12-28 | Alerts channel when checking <= $150 |
+| FEAT-011 | Bill Payment Alerts | 2026-12-28 | Info channel for recurring bills |
+| FEAT-012 | Savings Transfer Alerts | 2026-12-28 | Info channel for savings transfers |
+| FEAT-013 | Goal Milestone Alerts | 2026-12-28 | Info channel at 25/50/75/100% |
+| FEAT-014 | Savings Milestone Alerts | 2026-12-28 | Info channel at $1k/$2k/$5k/etc |
 | FEAT-005 | Budget Breach Notifications | 2026-12-28 | Discord alerts at 90%/100%, bi-weekly periods, tested |
 | BUG-002 | Fix LOAN_PAYMENTS category mapping | 2026-12-28 | Now distinguishes car/CC/mortgage/student loans |
 | — | Insights tab with health score, recommendations | 2026-12-28 | Customized per user preferences |
@@ -150,6 +157,7 @@ cmd/finance/plaid.go                  - Integration point (line ~290)
 
 ## Next Actions
 
-1. **Domain Reviewer**: Review Plaid integration financial logic
-2. **User**: Approve/reject pending features (FEAT-002 through FEAT-006)
-3. **Financial Analyst**: Run initial analysis on current data
+1. **Domain Reviewer**: Review Plaid integration financial logic (ENH-001)
+2. **Developer**: Implement FEAT-015 Weekly Summary (needs scheduler)
+3. **User**: Approve/reject pending features in Needs User Approval section
+4. **User**: Consider Plaid integrations for SoFi (ICE-010) and Robinhood (ICE-011)
