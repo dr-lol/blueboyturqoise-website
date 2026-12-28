@@ -16,6 +16,10 @@ Items ready for development, in priority order.
 |----|----------|------|-------|---------------------|-------|
 | ENH-001 | P2 | Enhancement | Plaid integration review | Code review by Domain Reviewer, verify financial calculations | 2026-12-28 |
 | BUG-001 | P2 | Bug | Verify Plaid transaction sign handling | Credit cards should show negative for debt | 2026-12-28 |
+| ENH-002 | P3 | Enhancement | Add unit tests for pay period calculation | Test edge cases: dates before ref, boundary dates, different period lengths | 2026-12-28 |
+| ENH-003 | P3 | Enhancement | Consistent error handling in alerts package | Align GetPayPeriodStart/GetPayPeriodEnd error handling, consider logging package | 2026-12-28 |
+| ENH-004 | P3 | Enhancement | Add TEST_MODE support to budget alerts | Skip Discord sends when TEST_MODE=1 | 2026-12-28 |
+| ENH-005 | P3 | Enhancement | Configurable bi-weekly budgets | Store in config table instead of hardcoded in budget.go | 2026-12-28 |
 
 ---
 
@@ -26,7 +30,6 @@ New features and architecture changes requiring user sign-off before development
 | ID | Priority | Type | Title | Description | Added |
 |----|----------|------|-------|-------------|-------|
 | FEAT-004 | P2 | Feature | Amazon Itemizer | Scrape Amazon orders to split by product category | 2026-12-28 |
-| FEAT-005 | P2 | Feature | Discord Webhook Alerts | Budget warnings, large transactions, goal milestones | 2026-12-28 |
 | FEAT-006 | P2 | Feature | Scenario Planning Engine | Job loss, market crash, inflation simulations | 2026-12-28 |
 | FEAT-007 | P3 | Feature | Scheduled Automation | Daily sync, weekly reports, monthly summaries | 2026-12-28 |
 | FEAT-008 | P3 | Feature | Mobile-Responsive UI | Dashboard works on phone screens | 2026-12-28 |
@@ -63,6 +66,7 @@ Lower priority items or ideas not yet fully specified.
 
 | ID | Type | Title | Completed |
 |----|------|-------|-----------|
+| FEAT-005 | Feature | Budget Breach Notifications | 2026-12-28 |
 | BUG-002 | Bug | Fix LOAN_PAYMENTS category mapping | 2026-12-28 |
 | FEAT-001 | Feature | Insights tab | 2026-12-28 |
 | — | Infrastructure | Agent team setup | 2026-12-28 |

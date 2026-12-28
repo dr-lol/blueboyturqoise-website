@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dr-lol/finance-report/internal/alerts"
 	"github.com/dr-lol/finance-report/internal/db"
 	"github.com/dr-lol/finance-report/internal/plaid"
 	"github.com/spf13/cobra"
@@ -287,6 +288,13 @@ var plaidSyncCmd = &cobra.Command{
 
 		fmt.Println(strings.Repeat("─", 50))
 		fmt.Printf("Total: Added %d, Modified %d, Removed %d\n\n", totalAdded, totalModified, totalRemoved)
+
+		// Check budget thresholds and send alerts
+		if alertsSent, err := alerts.CheckBudgetAlerts(); err != nil {
+			fmt.Printf("Warning: failed to check budget alerts: %v\n", err)
+		} else if alertsSent > 0 {
+			fmt.Printf("📢 Sent %d budget alert(s) to Discord\n\n", alertsSent)
+		}
 	},
 }
 
