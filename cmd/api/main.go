@@ -943,11 +943,27 @@ type TrendMonth struct {
 }
 
 type TrendsResponse struct {
-	Months     []TrendMonth       `json:"months"`
-	Categories []string           `json:"categories"`
-	AvgMonthly float64            `json:"avgMonthly"`
-	Trend      string             `json:"trend"` // "up", "down", "stable"
-	TrendPct   float64            `json:"trendPct"`
+	Months      []TrendMonth     `json:"months"`
+	Categories  []string         `json:"categories"`
+	AvgMonthly  float64          `json:"avgMonthly"`
+	Trend       string           `json:"trend"` // "up", "down", "stable"
+	TrendPct    float64          `json:"trendPct"`
+	Historical  []QuarterSummary `json:"historical,omitempty"`
+	LoanHistory []LoanSnapshot   `json:"loanHistory,omitempty"`
+}
+
+type QuarterSummary struct {
+	Quarter   string  `json:"quarter"` // e.g. "2025_Q4"
+	Year      int     `json:"year"`
+	Q         int     `json:"q"`
+	BillTotal float64 `json:"billTotal"`
+	Income    float64 `json:"income"`
+}
+
+type LoanSnapshot struct {
+	Quarter  string  `json:"quarter"`
+	Mortgage float64 `json:"mortgage"`
+	Car      float64 `json:"car"`
 }
 
 func handleTrends(w http.ResponseWriter, r *http.Request) {
@@ -1060,15 +1076,133 @@ func handleTrends(w http.ResponseWriter, r *http.Request) {
 		months[i], months[j] = months[j], months[i]
 	}
 
+	// Load historical data from Bills.xlsx
+	historical, loanHistory := loadHistoricalData()
+
 	resp := TrendsResponse{
-		Months:     months,
-		Categories: categories,
-		AvgMonthly: avgMonthly,
-		Trend:      trend,
-		TrendPct:   trendPct,
+		Months:      months,
+		Categories:  categories,
+		AvgMonthly:  avgMonthly,
+		Trend:       trend,
+		TrendPct:    trendPct,
+		Historical:  historical,
+		LoanHistory: loanHistory,
 	}
 
 	writeJSON(w, resp)
+}
+
+// loadHistoricalData reads quarterly summaries from Bills.xlsx
+func loadHistoricalData() ([]QuarterSummary, []LoanSnapshot) {
+	billsPath := filepath.Join(os.Getenv("USERPROFILE"), "Desktop", "Bills.xlsx")
+	f, err := excelize.OpenFile(billsPath)
+	if err != nil {
+		// File not found or can't be read - return empty
+		return nil, nil
+	}
+	defer f.Close()
+
+	var historical []QuarterSummary
+	var loanHistory []LoanSnapshot
+
+	// Process quarterly sheets
+	for _, sheet := range f.GetSheetList() {
+		// Parse quarter format like "2025_Q4"
+		var year, q int
+		if _, err := fmt.Sscanf(sheet, "%d_Q%d", &year, &q); err != nil {
+			continue // Skip non-quarter sheets
+		}
+
+		rows, err := f.GetRows(sheet)
+		if err != nil || len(rows) < 15 {
+			continue
+		}
+
+		var billTotal, income, mortgage, car float64
+
+		// Look for data in first 20 rows
+		for i, row := range rows {
+			if i > 25 || len(row) < 2 {
+				continue
+			}
+
+			// Row 10 typically has "Total" with bill sum
+			if len(row) > 1 && strings.ToLower(strings.TrimSpace(row[0])) == "total" {
+				billTotal = parseNumber(row[1])
+			}
+
+			// Look for per-check income (usually "Per Check" or "Per check" or "Earnings")
+			if len(row) > 1 {
+				label := strings.ToLower(strings.TrimSpace(row[0]))
+				if strings.Contains(label, "per check") || strings.Contains(label, "earnings") {
+					income = parseNumber(row[1])
+				}
+			}
+
+			// Look for mortgage balance (usually row 2, column F or similar with "$XX,XXX.XX")
+			if i == 1 && len(row) > 5 {
+				// Check columns for mortgage balance
+				for _, cell := range row[4:] {
+					if strings.HasPrefix(cell, "$") && strings.Contains(cell, ",") {
+						mortgage = parseNumber(cell)
+						break
+					}
+				}
+			}
+
+			// Look for car loan balance
+			if i == 2 && len(row) > 5 {
+				for _, cell := range row[4:] {
+					if strings.HasPrefix(cell, "$") {
+						car = parseNumber(cell)
+						break
+					}
+				}
+			}
+		}
+
+		if billTotal > 0 || income > 0 {
+			historical = append(historical, QuarterSummary{
+				Quarter:   sheet,
+				Year:      year,
+				Q:         q,
+				BillTotal: billTotal,
+				Income:    income,
+			})
+		}
+
+		if mortgage > 0 || car > 0 {
+			loanHistory = append(loanHistory, LoanSnapshot{
+				Quarter:  sheet,
+				Mortgage: mortgage,
+				Car:      car,
+			})
+		}
+	}
+
+	// Sort by year/quarter descending
+	sort.Slice(historical, func(i, j int) bool {
+		if historical[i].Year != historical[j].Year {
+			return historical[i].Year > historical[j].Year
+		}
+		return historical[i].Q > historical[j].Q
+	})
+
+	sort.Slice(loanHistory, func(i, j int) bool {
+		return loanHistory[i].Quarter > loanHistory[j].Quarter
+	})
+
+	return historical, loanHistory
+}
+
+// parseNumber extracts a number from a string like "$1,234.56" or "1234"
+func parseNumber(s string) float64 {
+	s = strings.TrimSpace(s)
+	s = strings.ReplaceAll(s, "$", "")
+	s = strings.ReplaceAll(s, ",", "")
+	var val float64
+	fmt.Sscanf(s, "%f", &val)
+	return val
 }
 
 type CategoryTransaction struct {

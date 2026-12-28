@@ -9,12 +9,28 @@
 		byCategory: Record<string, number>;
 	};
 
+	type QuarterSummary = {
+		quarter: string;
+		year: number;
+		q: number;
+		billTotal: number;
+		income: number;
+	};
+
+	type LoanSnapshot = {
+		quarter: string;
+		mortgage: number;
+		car: number;
+	};
+
 	type TrendsData = {
 		months: TrendMonth[];
 		categories: string[];
 		avgMonthly: number;
 		trend: string;
 		trendPct: number;
+		historical?: QuarterSummary[];
+		loanHistory?: LoanSnapshot[];
 	};
 
 	const API_BASE = 'http://localhost:8080';
@@ -45,7 +61,7 @@
 		return (value / max) * 100;
 	}
 
-	let maxValue = $derived(() => {
+	let maxValue = $derived.by(() => {
 		if (!data) return 0;
 		if (selectedCategory === 'total') {
 			return Math.max(...data.months.map(m => m.total));
@@ -53,7 +69,7 @@
 		return Math.max(...data.months.map(m => m.byCategory[selectedCategory] || 0));
 	});
 
-	let chartData = $derived(() => {
+	let chartData = $derived.by(() => {
 		if (!data) return [];
 		return data.months.map(m => ({
 			month: m.label,
@@ -64,7 +80,7 @@
 		}));
 	});
 
-	let monthOverMonth = $derived(() => {
+	let monthOverMonth = $derived.by(() => {
 		if (!data || data.months.length < 2) return [];
 		const results = [];
 		for (let i = 1; i < data.months.length; i++) {
@@ -83,7 +99,7 @@
 		return results;
 	});
 
-	let topCategories = $derived(() => {
+	let topCategories = $derived.by(() => {
 		if (!data || data.months.length === 0) return [];
 		const totals: Record<string, number> = {};
 		for (const m of data.months) {
@@ -150,7 +166,7 @@
 				>
 					Total
 				</button>
-				{#each topCategories() as cat}
+				{#each topCategories as cat}
 					<button
 						class="px-3 py-1 rounded-lg text-sm transition-colors {selectedCategory === cat.name ? 'bg-indigo-600 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}"
 						onclick={() => selectedCategory = cat.name}
@@ -167,9 +183,9 @@
 				{selectedCategory === 'total' ? 'Total Spending' : selectedCategory} by Month
 			</h3>
 			<div class="flex items-end gap-2 h-64">
-				{#each chartData() as month, i}
-					{@const height = getBarHeight(month.value, maxValue())}
-					{@const isCurrentMonth = i === chartData().length - 1}
+				{#each chartData as month, i}
+					{@const height = getBarHeight(month.value, maxValue)}
+					{@const isCurrentMonth = i === chartData.length - 1}
 					<div class="flex-1 flex flex-col items-center gap-2">
 						<div class="text-xs text-slate-400 h-6">{formatMoney(month.value)}</div>
 						<div class="w-full bg-slate-700 rounded-t flex-1 flex items-end">
@@ -188,7 +204,7 @@
 		<div class="card">
 			<h3 class="text-lg font-semibold text-white mb-4">Needs vs Wants vs Savings</h3>
 			<div class="space-y-3">
-				{#each chartData() as month}
+				{#each chartData as month}
 					{@const total = month.needs + month.wants + month.savings}
 					{@const needsPct = total > 0 ? (month.needs / total) * 100 : 0}
 					{@const wantsPct = total > 0 ? (month.wants / total) * 100 : 0}
@@ -236,7 +252,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each monthOverMonth().reverse() as row}
+						{#each monthOverMonth.reverse() as row}
 							<tr class="border-b border-slate-700/50">
 								<td class="py-2 text-white">{row.month}</td>
 								<td class="py-2 text-right text-slate-300">{formatMoney(row.current)}</td>
@@ -257,7 +273,7 @@
 		<div class="card">
 			<h3 class="text-lg font-semibold text-white mb-4">Top Spending Categories (12-Month Avg)</h3>
 			<div class="space-y-3">
-				{#each topCategories() as cat}
+				{#each topCategories as cat}
 					{@const pct = data.avgMonthly > 0 ? (cat.avg / data.avgMonthly) * 100 : 0}
 					<div>
 						<div class="flex justify-between text-sm mb-1">
@@ -274,5 +290,90 @@
 				{/each}
 			</div>
 		</div>
+
+		<!-- Historical Comparison (from Bills.xlsx) -->
+		{#if data.historical && data.historical.length > 0}
+			<div class="card">
+				<h3 class="text-lg font-semibold text-white mb-4">Quarterly Bills History</h3>
+				<p class="text-slate-400 text-sm mb-4">Fixed monthly bills by quarter (from Bills.xlsx)</p>
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="text-slate-400 border-b border-slate-700">
+								<th class="text-left py-2">Quarter</th>
+								<th class="text-right py-2">Monthly Bills</th>
+								<th class="text-right py-2">Per Paycheck</th>
+								<th class="text-right py-2">YoY Change</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each data.historical.slice(0, 12) as quarter, i}
+								{@const prevYear = data.historical.find(h => h.year === quarter.year - 1 && h.q === quarter.q)}
+								{@const yoyChange = prevYear ? ((quarter.billTotal - prevYear.billTotal) / prevYear.billTotal) * 100 : null}
+								<tr class="border-b border-slate-700/50">
+									<td class="py-2 text-white">Q{quarter.q} {quarter.year}</td>
+									<td class="py-2 text-right text-slate-300">{formatMoney(quarter.billTotal)}</td>
+									<td class="py-2 text-right text-slate-400">{quarter.income > 0 ? formatMoney(quarter.income) : '—'}</td>
+									<td class="py-2 text-right {yoyChange !== null ? (yoyChange < 0 ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}">
+										{#if yoyChange !== null}
+											{yoyChange < 0 ? '' : '+'}{yoyChange.toFixed(1)}%
+										{:else}
+											—
+										{/if}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		{/if}
+
+		<!-- Loan Paydown Progress -->
+		{#if data.loanHistory && data.loanHistory.length > 0}
+			<div class="card">
+				<h3 class="text-lg font-semibold text-white mb-4">Loan Paydown Progress</h3>
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+					<!-- Mortgage -->
+					<div>
+						<h4 class="text-slate-300 mb-3">Mortgage Balance</h4>
+						<div class="space-y-2">
+							{#each data.loanHistory.filter(l => l.mortgage > 0).slice(0, 8) as loan}
+								{@const maxMortgage = Math.max(...data.loanHistory.map(l => l.mortgage))}
+								{@const pct = maxMortgage > 0 ? (loan.mortgage / maxMortgage) * 100 : 0}
+								<div>
+									<div class="flex justify-between text-xs mb-1">
+										<span class="text-slate-400">{loan.quarter.replace('_', ' ')}</span>
+										<span class="text-slate-300">{formatMoney(loan.mortgage)}</span>
+									</div>
+									<div class="h-2 bg-slate-700 rounded">
+										<div class="h-full bg-blue-500 rounded" style="width: {pct}%"></div>
+									</div>
+								</div>
+							{/each}
+						</div>
+					</div>
+					<!-- Car -->
+					<div>
+						<h4 class="text-slate-300 mb-3">Car Loan Balance</h4>
+						<div class="space-y-2">
+							{#each data.loanHistory.filter(l => l.car > 0).slice(0, 8) as loan}
+								{@const maxCar = Math.max(...data.loanHistory.filter(l => l.car > 0).map(l => l.car))}
+								{@const pct = maxCar > 0 ? (loan.car / maxCar) * 100 : 0}
+								<div>
+									<div class="flex justify-between text-xs mb-1">
+										<span class="text-slate-400">{loan.quarter.replace('_', ' ')}</span>
+										<span class="text-slate-300">{formatMoney(loan.car)}</span>
+									</div>
+									<div class="h-2 bg-slate-700 rounded">
+										<div class="h-full bg-emerald-500 rounded" style="width: {pct}%"></div>
+									</div>
+								</div>
+							{/each}
+						</div>
+					</div>
+				</div>
+			</div>
+		{/if}
 	{/if}
 </div>
