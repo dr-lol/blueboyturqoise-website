@@ -1,246 +1,186 @@
-# Claude Context - Blueboyturqoise Gemstone Website
+# Claude Context - Finance Agent
 
-Last updated: 2026-02-03
+Last updated: 2026-12-28
 
 ## About This Project
 
-**Blueboyturqoise** - A modern, mobile-first mockup website for showcasing a curated collection of natural gemstones and crystals. Built for a friend's Instagram-based gem business.
+**Finance Agent** - A local-first personal finance tracking and advisory system.
 
-**Status:** Mockup complete - ready for deployment and feedback
+**Status:** Active development, managed by AI agent team
 
-**Brand:** Blueboyturqoise (@blueboyturqoise on Instagram)
+---
+
+## Agent Team Management
+
+This project is managed by an AI agent team. See `.agents/` for full details.
+
+### Two Agent Systems
+
+| System | Purpose | Key File |
+|--------|---------|----------|
+| **Development Team** | Builds the app | `AGENTS.md` |
+| **Financial Analyst** | Analyzes financial data | `ANALYST.md` |
+
+### Development Team Files
+
+| File | Purpose |
+|------|---------|
+| `.agents/AGENTS.md` | Agent roles, rules, approval matrix |
+| `.agents/BACKLOG.md` | Prioritized work items (PM-owned) |
+| `.agents/STATUS.md` | Current work in progress |
+| `.agents/DECISIONS.md` | Architecture decision log |
+
+### Financial Analyst Files
+
+| File | Purpose |
+|------|---------|
+| `.agents/ANALYST.md` | Analyst role, triggers, analysis categories |
+| `.agents/FINDINGS.md` | Analysis reports and warnings |
+
+### Key Rules
+
+1. **No implementation without prioritization** - Work must be in BACKLOG.md
+2. **New features require user approval** - Tagged `@user-review-needed` in STATUS.md
+3. **Bug fixes < 50 lines auto-approved** - Still require code review
+4. **Continuous flow** - No sprints, work top priority items
+
+### User Preferences (Hardcoded in Insights)
+
+- 401k: Contribute to 6% match only, not max
+- Car loan: 0% interest, minimum payments preferred
+- Emergency fund excess: Counts toward House/Travel (shared SoFi account)
+- Groceries: May include Walmart gifts, don't flag as overspend
 
 ---
 
 ## Project Structure
 
 ```
-blueboy-turqoise/
-├── .claude/              # Claude Code configuration
-├── app/                  # Next.js App Router pages
-│   ├── page.tsx         # Homepage with hero + featured products
-│   ├── collection/      # Full product gallery
-│   ├── about/           # About page
-│   ├── product/[id]/    # Dynamic product pages
-│   ├── layout.tsx       # Root layout with Header/Footer
-│   └── globals.css      # Global styles
-├── components/          # React components
-│   ├── Header.tsx       # Navigation with brand logo
-│   ├── Footer.tsx       # Footer with contact info
-│   ├── Hero.tsx         # Homepage hero section
-│   ├── ProductCard.tsx  # Individual product card
-│   └── ProductGrid.tsx  # Responsive product grid
-├── lib/
-│   └── products.ts      # Product data (currently hardcoded)
-├── public/images/       # Product images (placeholder URLs for now)
-└── claude.md            # This file
+finance-report/
+├── .agents/              # Agent team management
+│   ├── AGENTS.md         # Roles and rules
+│   ├── BACKLOG.md        # Prioritized work
+│   ├── STATUS.md         # Current progress
+│   ├── DECISIONS.md      # Architecture decisions
+│   └── templates/        # Request templates
+├── cmd/api/              # HTTP API server (Go)
+│   └── main.go
+├── cmd/finance/          # CLI entry point (Go)
+│   └── main.go
+├── internal/             # Go packages
+│   └── db/               # SQLite database operations
+│       ├── db.go         # Connection & migrations
+│       ├── models.go     # Data models
+│       ├── queries.go    # Query functions
+│       └── migrations/   # SQL migration files
+├── web/                  # SvelteKit dashboard
+│   └── src/routes/
+│       ├── +page.svelte       # Overview tab
+│       ├── budget/            # Budget tab
+│       ├── trends/            # Trends tab
+│       ├── investments/       # Investments tab
+│       ├── goals/             # Goals tab
+│       ├── insights/          # Insights tab (NEW)
+│       └── config/            # Config tab
+├── data/
+│   └── finance.db        # SQLite database
+├── migrations/           # Schema migrations
+├── PLAN.md               # Detailed implementation plan
+└── CLAUDE.md             # This file
 ```
 
 ---
 
 ## Tech Stack
 
-**Language:** TypeScript
-**Framework:** Next.js 14 (App Router)
-**Styling:** Tailwind CSS
-**Deployment:** Vercel
-**Images:** Unsplash (placeholders) → will use actual product photos
+- **Backend:** Go
+- **Database:** SQLite (modernc.org/sqlite - pure Go)
+- **CLI:** Cobra
+- **Web UI:** SvelteKit + Tailwind CSS
 
 ---
 
-## Design System
+## Running the Project
 
-### Color Palette (Turquoise Theme)
-- **Primary:** `#14B8A6` (Turquoise)
-- **Accent:** `#0D9488` (Deep Teal)
-- **Secondary:** `#22D3EE` (Light Cyan)
-- **Background:** `#FFFFFF` (White)
-- **Blue-Gray:** `#F0F9FF` (Light Blue-Gray accents)
-- **Slate:** `#1E293B` (Dark text)
+### CLI
 
-### Typography
-- **Font:** Inter (Google Fonts)
-- **Headings:** Bold, large sizes
-- **Body:** Clean, readable
-
-### Layout
-- **Mobile:** 1 column grid
-- **Tablet:** 2 columns
-- **Desktop:** 3-4 columns
-- **Features:** Hover effects, smooth transitions, card-based design
-
----
-
-## Development Preferences
-
-### Code Style
-- TypeScript for type safety
-- React Server Components (Next.js 14 App Router)
-- Tailwind utility classes for styling
-- Clean component structure
-- Mobile-first responsive design
-
-### Git Workflow
-- Descriptive commit messages
-- Include Co-Authored-By attribution
-- Main branch for production
-
----
-
-## Current Status
-
-### Completed
-- [x] Next.js 14 project setup with TypeScript + Tailwind
-- [x] Color scheme and design system
-- [x] Homepage with hero section
-- [x] Product grid and card components
-- [x] Collection page (full gallery)
-- [x] Dynamic product detail pages
-- [x] About page
-- [x] Header with navigation
-- [x] Footer with contact info
-- [x] 8 placeholder products with Unsplash images
-- [x] Mobile-responsive design
-- [x] Instagram CTAs throughout
-- [x] 404 page
-- [x] README documentation
-
-### Next Steps (Post-Deployment)
-- [ ] Deploy to Vercel
-- [ ] Get feedback from friend
-- [ ] Replace placeholder images with actual product photos
-- [ ] Decide on Airtable integration (optional)
-- [ ] Add custom domain (if desired)
-- [ ] Consider adding product filtering/search
-
----
-
-## Product Data
-
-### Current Approach (Mockup)
-- Hardcoded in `lib/products.ts`
-- 8 placeholder products with descriptions, prices, dimensions
-- Unsplash images (free, high-quality gemstone photos)
-
-### Product Interface
-```typescript
-interface Product {
-  id: string
-  name: string
-  price: number
-  description: string
-  image: string
-  dimensions?: string
-  status: 'available' | 'sold'
-}
+```bash
+cd finance-report
+go build -o finance.exe ./cmd/finance
+./finance.exe budget      # View budget status
+./finance.exe goals       # View goals progress
+./finance.exe invest      # View portfolio
+./finance.exe accounts    # View account balances
+./finance.exe scenario job-loss   # Run scenario
 ```
 
-### Future: Airtable Integration (Optional)
-If the friend wants to manage products via Airtable:
-1. Install `airtable` package
-2. Add `.env.local` with API credentials
-3. Replace `lib/products.ts` data fetching
-4. Enable ISR for automatic updates
-5. Migration should take ~30 minutes
+### Web Dashboard
 
-The Product interface stays the same, making it easy to swap data sources.
-
----
-
-## Deployment
-
-### Vercel (Recommended)
-1. Push to GitHub repo
-2. Import in Vercel dashboard
-3. Auto-detects Next.js settings
-4. Deploy with one click
-5. Get shareable URL
-
-### Custom Domain
-- Can add custom domain in Vercel settings
-- Example: `blueboyturqoise.com`
+```bash
+cd finance-report/web
+npm install
+npm run dev
+# Open http://localhost:5173
+```
 
 ---
 
-## Key Features
+## Implementation Phases
 
-### Mobile-First Design
-- Optimized for Instagram traffic (mobile users)
-- Touch-friendly buttons and cards
-- Fast-loading optimized images
-- Responsive navigation
+- [x] **Phase 0:** Mock app with sample data
+- [ ] **Phase 1:** CSV import, manual categorization
+- [ ] **Phase 2:** Plaid/Teller integration
+- [ ] **Phase 3:** Investment tracking
+- [ ] **Phase 4:** Advisory features
+- [ ] **Phase 5:** Automation & polish
 
-### Instagram Integration
-- Links to @blueboyturqoise throughout
-- "Message on Instagram" CTAs
-- Email contact as alternative
-- Brand logo in header
-
-### Product Showcase
-- Beautiful grid layout
-- Hover effects with lift + glow
-- High-quality images (next/image optimization)
-- Individual product pages with details
-- "You May Also Like" recommendations
-
-### Contact Options
-- Instagram DM links
-- Email contact (contact@blueboyturqoise.com)
-- Multiple CTAs throughout site
-- Personal touch messaging
+See PLAN.md for full details.
 
 ---
 
-## Notes
+## Key Features (Phase 0)
 
-### Architecture Decisions
-- **Next.js 14 App Router:** Modern, fast, Vercel-optimized
-- **Static Generation:** Fast page loads, good SEO
-- **Hardcoded Data (for now):** Simple mockup, easy to migrate to CMS later
-- **Tailwind CSS:** Rapid styling, consistent design
-- **TypeScript:** Type safety, better DX
+### CLI Commands
+- `finance budget` - Monthly spending by category
+- `finance goals` - Goal progress tracking
+- `finance invest` - Portfolio & allocation
+- `finance accounts` - Account balances
+- `finance alerts` - Pending alerts
+- `finance scenario [name]` - Risk scenarios
 
-### Known Limitations (Mockup Phase)
-- Using placeholder images from Unsplash (not actual products)
-- No backend or database (static site)
-- No admin panel for content management
-- No shopping cart or checkout (Instagram DM for purchases)
-- Email is placeholder (contact@blueboyturqoise.com)
-
-### Future Enhancements (If Needed)
-- Airtable integration for dynamic content
-- Product search and filtering
-- Image gallery/lightbox on product pages
-- Blog/news section
-- Newsletter signup
-- Analytics integration
-- SEO optimization with real content
+### Web Dashboard Tabs
+- **Overview** - Net worth, spending, goals, alerts
+- **Budget** - Category breakdown with progress bars
+- **Trends** - Spending over time by category
+- **Investments** - Allocation vs target, holdings
+- **Goals** - Progress cards with projections
+- **Insights** - Health score, recommendations, opportunities
+- **Config** - Settings and integrations
 
 ---
 
-## Image Sources
+## User Financial Profile
 
-All placeholder images sourced from:
-- [Unsplash](https://unsplash.com/s/photos/gemstone) - Free, high-quality photos
-- Attribution included in footer
+| Attribute | Value |
+|-----------|-------|
+| Monthly income | $6,390 |
+| Monthly needs | $1,722 |
+| Risk tolerance | Aggressive |
+| Emergency fund target | 9 months |
 
-When ready for production, replace with:
-- Actual product photos
-- Consistent photography style
-- Multiple angles per product
-- High-resolution images
+### Goals
+1. Emergency Fund: $15,498
+2. Max 401k 2027: $23,500
+3. Max Roth IRA 2027: $7,000
+4. House Down Payment: $25,000
+5. Double Robinhood: $20,000
+6. Travel Fund: $5,000/year
 
 ---
 
-## Contact Flow
+## Development Notes
 
-**Current Setup:**
-1. User browses collection
-2. Finds product they like
-3. Clicks "Message on Instagram" or "Send Email"
-4. Direct communication with seller
-5. Payment and shipping arranged directly
-
-**Future Consideration:**
-- Could add Shopify/payment integration if business scales
-- For now, Instagram DM keeps it personal and simple
+- Database auto-initializes on first CLI run
+- Migrations are embedded in the Go binary
+- Web dashboard uses mock data (Phase 0)
+- Future phases will connect CLI and web to same SQLite DB

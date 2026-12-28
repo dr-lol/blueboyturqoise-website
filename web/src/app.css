@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+
+:root {
+	--color-primary: #3B82F6;
+	--color-success: #22C55E;
+	--color-warning: #F59E0B;
+	--color-danger: #EF4444;
+	--color-needs: #EF4444;
+	--color-wants: #F59E0B;
+	--color-savings: #22C55E;
+}
+
+body {
+	font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+	background-color: #0F172A;
+	color: #E2E8F0;
+}
+
+.card {
+	@apply bg-slate-800 rounded-xl p-6 shadow-lg;
+}
+
+.btn {
+	@apply px-4 py-2 rounded-lg font-medium transition-colors;
+}
+
+.btn-primary {
+	@apply bg-blue-600 hover:bg-blue-700 text-white;
+}
+
+.progress-bar {
+	@apply h-2 bg-slate-700 rounded-full overflow-hidden;
+}
+
+.progress-fill {
+	@apply h-full rounded-full transition-all duration-300;
+}
+
+.tab {
+	@apply px-4 py-2 rounded-lg transition-colors;
+}
+
+.tab-active {
+	@apply bg-blue-600 text-white;
+}
+
+.tab-inactive {
+	@apply text-slate-400 hover:text-white hover:bg-slate-700;
+}
