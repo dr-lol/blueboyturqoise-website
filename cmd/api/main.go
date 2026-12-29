@@ -1778,19 +1778,39 @@ func generateRecommendations(income float64, budget []db.BudgetSummary, goals []
 	priority := 1
 
 	// Check Roth IRA contribution limits (2026 limit: $7,000)
+	rothPerCheck := getConfigFloat("savings_roth_ira_per_check", 290)
+	rothAnnualProjection := rothPerCheck * 26 // 26 paychecks per year
+
 	for _, g := range goals {
-		if strings.Contains(strings.ToLower(g.Name), "roth") && strings.Contains(g.Name, "2026") {
+		if strings.Contains(strings.ToLower(g.Name), "roth") {
 			remaining := g.TargetAmount - g.CurrentAmount
+
+			// Check if close to maxing out current year
 			if remaining > 0 && remaining <= 500 {
 				recs = append(recs, Recommendation{
 					Priority: priority,
 					Title:    "Max out Roth IRA",
-					Detail:   fmt.Sprintf("You're only $%.0f from maxing your 2026 Roth IRA. Consider a lump sum to hit the limit before year end.", remaining),
+					Detail:   fmt.Sprintf("You're only $%.0f from maxing your Roth IRA. Consider a lump sum to hit the $7,000 limit before year end.", remaining),
 					Impact:   "high",
 					Category: "tax",
 				})
 				priority++
 			}
+
+			// Check if per-check allocation exceeds annual limit (for future planning)
+			if rothAnnualProjection > 7000 && remaining > 0 {
+				excess := rothAnnualProjection - 7000
+				suggestedPerCheck := 7000.0 / 26
+				recs = append(recs, Recommendation{
+					Priority: priority,
+					Title:    "Adjust Roth IRA contribution rate",
+					Detail:   fmt.Sprintf("Your $%.0f/check allocation projects to $%.0f/year, exceeding the $7,000 limit by $%.0f. Consider reducing to $%.0f/check and redirecting $%.0f to HSA.", rothPerCheck, rothAnnualProjection, excess, suggestedPerCheck, rothPerCheck-suggestedPerCheck),
+					Impact:   "medium",
+					Category: "tax",
+				})
+				priority++
+			}
+			break
 		}
 	}
 
