@@ -80,7 +80,7 @@ func (c *Client) CreateLinkToken(ctx context.Context, userID string) (string, er
 		[]plaid.CountryCode{plaid.COUNTRYCODE_US},
 		user,
 	)
-	req.SetProducts([]plaid.Products{plaid.PRODUCTS_TRANSACTIONS})
+	req.SetProducts([]plaid.Products{plaid.PRODUCTS_TRANSACTIONS, plaid.PRODUCTS_INVESTMENTS})
 
 	resp, httpResp, err := c.api.PlaidApi.LinkTokenCreate(ctx).LinkTokenCreateRequest(*req).Execute()
 	if err != nil {
@@ -171,6 +171,61 @@ func (c *Client) RemoveItem(ctx context.Context, accessToken string) error {
 	req := plaid.NewItemRemoveRequest(accessToken)
 	_, _, err := c.api.PlaidApi.ItemRemove(ctx).ItemRemoveRequest(*req).Execute()
 	return err
+}
+
+// CreateUpdateLinkToken creates a link token for updating an existing item (e.g., adding products)
+func (c *Client) CreateUpdateLinkToken(ctx context.Context, accessToken string, additionalProducts []string) (string, error) {
+	user := plaid.LinkTokenCreateRequestUser{
+		ClientUserId: "finance-agent-user",
+	}
+
+	req := plaid.NewLinkTokenCreateRequest(
+		"Finance Agent",
+		"en",
+		[]plaid.CountryCode{plaid.COUNTRYCODE_US},
+		user,
+	)
+
+	// Set access token for update mode
+	req.SetAccessToken(accessToken)
+
+	// Convert additional products to Plaid Products enum
+	// Use additional_consented_products for adding products post-link
+	var products []plaid.Products
+	for _, p := range additionalProducts {
+		switch p {
+		case "investments":
+			products = append(products, plaid.PRODUCTS_INVESTMENTS)
+		case "transactions":
+			products = append(products, plaid.PRODUCTS_TRANSACTIONS)
+		case "auth":
+			products = append(products, plaid.PRODUCTS_AUTH)
+		case "identity":
+			products = append(products, plaid.PRODUCTS_IDENTITY)
+		case "liabilities":
+			products = append(products, plaid.PRODUCTS_LIABILITIES)
+		}
+	}
+
+	if len(products) > 0 {
+		// Use additional_consented_products for consent-based product addition
+		req.SetAdditionalConsentedProducts(products)
+	}
+
+	resp, httpResp, err := c.api.PlaidApi.LinkTokenCreate(ctx).LinkTokenCreateRequest(*req).Execute()
+	if err != nil {
+		if httpResp != nil && httpResp.Body != nil {
+			defer httpResp.Body.Close()
+			body := make([]byte, 1024)
+			n, _ := httpResp.Body.Read(body)
+			if n > 0 {
+				return "", fmt.Errorf("%w: %s", err, string(body[:n]))
+			}
+		}
+		return "", formatPlaidError(err)
+	}
+
+	return resp.GetLinkToken(), nil
 }
 
 // API returns the underlying Plaid API client for advanced operations

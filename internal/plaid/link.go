@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"sync"
 	"time"
+
+	"github.com/plaid/plaid-go/v29/plaid"
 )
 
 // LinkServer handles the OAuth callback for Plaid Link
@@ -168,3 +170,126 @@ func openBrowser(url string) error {
 	}
 	return cmd.Start()
 }
+
+// StartUpdateLinkFlow starts the Plaid Link flow in update mode (to add products)
+func (c *Client) StartUpdateLinkFlow(ctx context.Context, accessToken string, additionalProducts []string) (*LinkResult, error) {
+	// Create link token for update mode
+	fmt.Println("Creating update link token...")
+	linkToken, err := c.CreateUpdateLinkToken(ctx, accessToken, additionalProducts)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create update link token: %w", err)
+	}
+
+	// Create server
+	ls := &LinkServer{
+		client: c,
+		done:   make(chan struct{}),
+	}
+
+	// For update mode, we just need to complete the link flow (no token exchange needed)
+	var updateResult *LinkResult
+	var updateMu sync.Mutex
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", ls.handleIndex(linkToken))
+	mux.HandleFunc("/callback", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		if r.Method != http.MethodPost {
+			json.NewEncoder(w).Encode(callbackResponse{Success: false, Error: "method not allowed"})
+			return
+		}
+
+		// In update mode, we just get a success confirmation, not a new public token
+		// Get current accounts
+		acctReq := plaid.NewAccountsGetRequest(accessToken)
+		acctResp, _, err := c.api.PlaidApi.AccountsGet(ctx).AccountsGetRequest(*acctReq).Execute()
+		if err != nil {
+			json.NewEncoder(w).Encode(callbackResponse{Success: false, Error: err.Error()})
+			return
+		}
+
+		var accounts []PlaidAccountInfo
+		for _, acct := range acctResp.GetAccounts() {
+			accounts = append(accounts, PlaidAccountInfo{
+				AccountID: acct.GetAccountId(),
+				Name:      acct.GetName(),
+				Type:      string(acct.GetType()),
+				Subtype:   string(acct.GetSubtype()),
+				Mask:      acct.GetMask(),
+			})
+		}
+
+		updateMu.Lock()
+		updateResult = &LinkResult{
+			Accounts: accounts,
+		}
+		updateMu.Unlock()
+
+		json.NewEncoder(w).Encode(callbackResponse{Success: true})
+
+		// Signal completion
+		go func() {
+			time.Sleep(500 * time.Millisecond)
+			close(ls.done)
+		}()
+	})
+
+	ls.server = &http.Server{
+		Addr:    ":8484",
+		Handler: mux,
+	}
+
+	// Start server in background
+	go func() {
+		if err := ls.server.ListenAndServe(); err != http.ErrServerClosed {
+			ls.mu.Lock()
+			ls.err = err
+			ls.mu.Unlock()
+			close(ls.done)
+		}
+	}()
+
+	// Give server a moment to start
+	time.Sleep(100 * time.Millisecond)
+
+	// Open browser
+	url := "http://localhost:8484"
+	fmt.Printf("Opening browser to %s...\n", url)
+	fmt.Println("Complete the link update in your browser to enable investments.")
+	fmt.Println()
+
+	if err := openBrowser(url); err != nil {
+		fmt.Printf("Could not open browser automatically: %v\n", err)
+	}
+
+	// Wait for completion or timeout
+	select {
+	case <-ls.done:
+		// Completed
+	case <-ctx.Done():
+		ls.mu.Lock()
+		ls.err = ctx.Err()
+		ls.mu.Unlock()
+	case <-time.After(5 * time.Minute):
+		ls.mu.Lock()
+		ls.err = fmt.Errorf("link update flow timed out after 5 minutes")
+		ls.mu.Unlock()
+	}
+
+	// Shutdown server
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	ls.server.Shutdown(shutdownCtx)
+
+	ls.mu.Lock()
+	defer ls.mu.Unlock()
+	if ls.err != nil {
+		return nil, ls.err
+	}
+
+	updateMu.Lock()
+	defer updateMu.Unlock()
+	return updateResult, nil
+}
+

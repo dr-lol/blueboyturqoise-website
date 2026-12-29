@@ -477,3 +477,47 @@ func UpdateAccountBalance(accountID int64, balance float64) error {
 	`, balance, accountID)
 	return err
 }
+
+// UpsertPlaidHolding inserts or updates an investment holding from Plaid
+func UpsertPlaidHolding(accountID int64, symbol, name string, shares, currentPrice, currentValue float64, costBasis *float64, assetClass, plaidSecurityID string, priceAsOf *string) error {
+	_, err := DB.Exec(`
+		INSERT INTO holdings (account_id, symbol, name, shares, current_price, current_value, cost_basis, asset_class, plaid_security_id, institution_price_as_of, last_updated)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+		ON CONFLICT(account_id, symbol) DO UPDATE SET
+			name = excluded.name,
+			shares = excluded.shares,
+			current_price = excluded.current_price,
+			current_value = excluded.current_value,
+			cost_basis = COALESCE(excluded.cost_basis, holdings.cost_basis),
+			asset_class = excluded.asset_class,
+			plaid_security_id = excluded.plaid_security_id,
+			institution_price_as_of = excluded.institution_price_as_of,
+			last_updated = CURRENT_TIMESTAMP
+	`, accountID, symbol, name, shares, currentPrice, currentValue, costBasis, assetClass, plaidSecurityID, priceAsOf)
+	return err
+}
+
+// ClearAccountHoldings removes all holdings for an account (before full refresh)
+func ClearAccountHoldings(accountID int64) error {
+	_, err := DB.Exec("DELETE FROM holdings WHERE account_id = ?", accountID)
+	return err
+}
+
+// GetHoldingsWithPlaidID returns holdings that have Plaid security IDs
+func GetHoldingsWithPlaidID(accountID int64) ([]string, error) {
+	rows, err := DB.Query("SELECT plaid_security_id FROM holdings WHERE account_id = ? AND plaid_security_id IS NOT NULL", accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}

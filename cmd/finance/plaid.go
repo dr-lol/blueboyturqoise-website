@@ -277,6 +277,46 @@ var plaidSyncCmd = &cobra.Command{
 				}
 			}
 
+			// Sync investment holdings (for brokerage/investment accounts)
+			holdings, err := syncer.GetInvestmentHoldings(ctx, accessToken)
+			if err != nil {
+				// Expected errors for non-investment accounts or items without investments consent
+				errStr := err.Error()
+				if !strings.Contains(errStr, "PRODUCTS_NOT_READY") &&
+					!strings.Contains(errStr, "NO_INVESTMENT_ACCOUNTS") &&
+					!strings.Contains(errStr, "PRODUCT_NOT_ENABLED") &&
+					!strings.Contains(errStr, "ADDITIONAL_CONSENT_REQUIRED") &&
+					!strings.Contains(errStr, "NO_INVESTMENT_AUTH_ACCOUNTS") {
+					fmt.Printf("   ⚠️  Holdings error: %v\n", err)
+				}
+			} else if len(holdings) > 0 {
+				holdingsCount := 0
+				for _, h := range holdings {
+					localID, ok := accountMap[h.AccountID]
+					if !ok {
+						continue
+					}
+					err := db.UpsertPlaidHolding(
+						localID,
+						h.Symbol,
+						h.Name,
+						h.Quantity,
+						h.InstitutionPrice,
+						h.InstitutionValue,
+						h.CostBasis,
+						h.AssetClass,
+						h.SecurityID,
+						h.InstitutionPriceAsOf,
+					)
+					if err == nil {
+						holdingsCount++
+					}
+				}
+				if holdingsCount > 0 {
+					fmt.Printf("   📈 Holdings updated: %d\n", holdingsCount)
+				}
+			}
+
 			// Update sync cursor
 			db.UpdateSyncCursor(item.ID, cursor)
 
@@ -522,12 +562,81 @@ func strPtr(s string) *string {
 	return &s
 }
 
+var plaidEnableInvestmentsCmd = &cobra.Command{
+	Use:   "enable-investments <item_id>",
+	Short: "Enable investments product on an existing bank connection",
+	Long: `Opens Plaid Link in update mode to add investments access to an existing connection.
+
+Use 'finance plaid status' to find the item ID.
+
+Example:
+  finance plaid enable-investments 4   # Enable investments for Robinhood (ID 4)`,
+	Args: cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		itemID, err := strconv.ParseInt(args[0], 10, 64)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Invalid item ID: %s\n", args[0])
+			return
+		}
+
+		item, err := db.GetPlaidItemByID(itemID)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			return
+		}
+
+		name := "Unknown"
+		if item.InstitutionName != nil {
+			name = *item.InstitutionName
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+
+		client, err := plaid.NewClient()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			return
+		}
+
+		// Decrypt access token
+		accessToken, err := client.DecryptAccessToken(item.AccessTokenEncrypted)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error decrypting token: %v\n", err)
+			return
+		}
+
+		fmt.Printf("Enabling investments product for %s...\n", name)
+		fmt.Println()
+
+		result, err := client.StartUpdateLinkFlow(ctx, accessToken, []string{"investments"})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			return
+		}
+
+		fmt.Printf("\n✅ Successfully updated %s!\n", name)
+		fmt.Println(strings.Repeat("─", 50))
+
+		// Update accounts if needed
+		if len(result.Accounts) > 0 {
+			fmt.Printf("Accounts found: %d\n", len(result.Accounts))
+			for _, acct := range result.Accounts {
+				fmt.Printf("  • %s (%s) ****%s\n", acct.Name, acct.Subtype, acct.Mask)
+			}
+		}
+
+		fmt.Println("\nRun 'finance plaid sync' to fetch investment holdings.")
+	},
+}
+
 func init() {
 	plaidCmd.AddCommand(plaidLinkCmd)
 	plaidCmd.AddCommand(plaidSyncCmd)
 	plaidCmd.AddCommand(plaidStatusCmd)
 	plaidCmd.AddCommand(plaidMapCmd)
 	plaidCmd.AddCommand(plaidUnlinkCmd)
+	plaidCmd.AddCommand(plaidEnableInvestmentsCmd)
 
 	plaidMapCmd.AddCommand(plaidMapSetCmd)
 

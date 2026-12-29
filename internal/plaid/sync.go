@@ -3,6 +3,7 @@ package plaid
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/plaid/plaid-go/v29/plaid"
@@ -142,6 +143,139 @@ type AccountBalance struct {
 	Current   float64
 	Available float64
 	Limit     float64
+}
+
+// PlaidHolding represents an investment holding from Plaid
+type PlaidHolding struct {
+	AccountID         string
+	SecurityID        string
+	Symbol            string
+	Name              string
+	Quantity          float64
+	InstitutionPrice  float64
+	InstitutionValue  float64
+	CostBasis         *float64
+	InstitutionPriceAsOf *string
+	AssetClass        string
+}
+
+// GetInvestmentHoldings fetches investment holdings from Plaid
+func (ts *TransactionSync) GetInvestmentHoldings(ctx context.Context, accessToken string) ([]PlaidHolding, error) {
+	req := plaid.NewInvestmentsHoldingsGetRequest(accessToken)
+	resp, httpResp, err := ts.client.api.PlaidApi.InvestmentsHoldingsGet(ctx).InvestmentsHoldingsGetRequest(*req).Execute()
+	if err != nil {
+		// Try to extract more details from the response
+		if httpResp != nil && httpResp.Body != nil {
+			defer httpResp.Body.Close()
+			body := make([]byte, 2048)
+			n, _ := httpResp.Body.Read(body)
+			if n > 0 {
+				return nil, fmt.Errorf("failed to get investment holdings: %s", string(body[:n]))
+			}
+		}
+		return nil, fmt.Errorf("failed to get investment holdings: %w", err)
+	}
+
+	// Build security lookup map
+	securities := make(map[string]plaid.Security)
+	for _, sec := range resp.GetSecurities() {
+		securities[sec.GetSecurityId()] = sec
+	}
+
+	var holdings []PlaidHolding
+	for _, h := range resp.GetHoldings() {
+		securityID := h.GetSecurityId()
+		security, ok := securities[securityID]
+		if !ok {
+			continue
+		}
+
+		holding := PlaidHolding{
+			AccountID:        h.GetAccountId(),
+			SecurityID:       securityID,
+			Symbol:           security.GetTickerSymbol(),
+			Name:             security.GetName(),
+			Quantity:         h.GetQuantity(),
+			InstitutionPrice: h.GetInstitutionPrice(),
+			InstitutionValue: h.GetInstitutionValue(),
+			AssetClass:       classifyAsset(security),
+		}
+
+		// Cost basis (optional)
+		if cb, ok := h.GetCostBasisOk(); ok && cb != nil {
+			holding.CostBasis = cb
+		}
+
+		// Price as of date (optional)
+		if priceDate, ok := h.GetInstitutionPriceDatetimeOk(); ok && priceDate != nil {
+			dateStr := priceDate.Format("2006-01-02")
+			holding.InstitutionPriceAsOf = &dateStr
+		} else if priceAsOf, ok := h.GetInstitutionPriceAsOfOk(); ok && priceAsOf != nil {
+			holding.InstitutionPriceAsOf = priceAsOf
+		}
+
+		// If no symbol, use name or security type as symbol
+		if holding.Symbol == "" {
+			if security.GetName() != "" {
+				holding.Symbol = security.GetName()
+			} else {
+				holding.Symbol = string(security.GetType())
+			}
+		}
+
+		holdings = append(holdings, holding)
+	}
+
+	return holdings, nil
+}
+
+// classifyAsset determines asset class from Plaid security
+func classifyAsset(sec plaid.Security) string {
+	secType := string(sec.GetType())
+
+	// Check for cash/money market
+	if secType == "cash" {
+		return "cash"
+	}
+
+	// Check for crypto
+	if secType == "cryptocurrency" {
+		return "crypto"
+	}
+
+	// Check for fixed income
+	if secType == "fixed income" || secType == "mutual fund" {
+		name := sec.GetName()
+		if containsAny(name, []string{"bond", "fixed", "income", "treasury", "BOND"}) {
+			return "bonds"
+		}
+	}
+
+	// Check for international
+	name := sec.GetName()
+	symbol := sec.GetTickerSymbol()
+	if containsAny(name, []string{"international", "emerging", "foreign", "global", "world", "ex-us"}) ||
+		containsAny(symbol, []string{"VXUS", "VEA", "VWO", "IEFA", "EEM", "BNDX"}) {
+		return "international"
+	}
+
+	// Default to US stocks
+	if secType == "equity" || secType == "etf" || secType == "mutual fund" {
+		return "us_stocks"
+	}
+
+	return "other"
+}
+
+// containsAny checks if s contains any of the substrings (case-insensitive)
+func containsAny(s string, substrings []string) bool {
+	lower := strings.ToLower(s)
+	for _, sub := range substrings {
+		if strings.Contains(lower, strings.ToLower(sub)) {
+			return true
+		}
+	}
+	return false
 }
 
 func convertTransaction(tx plaid.Transaction) PlaidTransaction {
