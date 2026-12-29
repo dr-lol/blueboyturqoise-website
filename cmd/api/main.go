@@ -120,18 +120,18 @@ func handleOverview(w http.ResponseWriter, r *http.Request) {
 
 	totalSpent := needsSpent + wantsSpent
 
-	// Calculate true savings from config (per check × 2 for monthly)
-	// Pre-tax deductions (not in bank statements)
+	// Calculate savings - use actual transaction data where available
+	// Pre-tax deductions (not in bank statements - must use config)
 	contrib401k := getConfigFloat("savings_401k_per_check", 260) * 2
 	contrib401kMatch := getConfigFloat("savings_401k_match_per_check", 260) * 2
-	contribHSA := getConfigFloat("savings_hsa_per_check", 38) * 2
-	// Post-tax contributions
-	contribRothIRA := getConfigFloat("savings_roth_ira_per_check", 290) * 2
-	contribStocks := getConfigFloat("savings_stocks_per_check", 50) * 2
-	contribCash := getConfigFloat("savings_cash_per_check", 100) * 2
+
+	// Post-tax contributions - calculate from actual transactions this month
+	contribBetterment := getMonthlyContributions(month, "betterment")
+	contribRobinhood := getMonthlyContributions(month, "robinhood")
+	contribSoFiSavings := getMonthlyContributions(month, "sofi_savings")
 
 	// Employee savings (what you contribute)
-	employeeSavings := contrib401k + contribHSA + contribRothIRA + contribStocks + contribCash
+	employeeSavings := contrib401k + contribBetterment + contribRobinhood + contribSoFiSavings
 	// Total with employer match
 	totalSavingsWithMatch := employeeSavings + contrib401kMatch
 
@@ -195,6 +195,49 @@ func safePct(spent, budget float64) float64 {
 		return 0
 	}
 	return (spent / budget) * 100
+}
+
+// getMonthlyContributions calculates actual monthly contributions from transactions
+// accountType can be: "betterment", "robinhood", "sofi_savings"
+func getMonthlyContributions(month string, accountType string) float64 {
+	var total float64
+	var query string
+
+	switch accountType {
+	case "betterment":
+		// Betterment contributions (Roth IRA + HSA) show as negative amounts (debits from checking)
+		query = `
+			SELECT COALESCE(SUM(ABS(amount)), 0)
+			FROM transactions
+			WHERE LOWER(description) LIKE '%betterment%'
+			  AND amount < 0
+			  AND strftime('%Y-%m', date) = ?
+		`
+	case "robinhood":
+		// Robinhood contributions show as debits
+		query = `
+			SELECT COALESCE(SUM(ABS(amount)), 0)
+			FROM transactions
+			WHERE LOWER(description) LIKE '%robinhood%'
+			  AND amount < 0
+			  AND strftime('%Y-%m', date) = ?
+		`
+	case "sofi_savings":
+		// Transfers to SoFi Savings (positive amounts on savings account)
+		query = `
+			SELECT COALESCE(SUM(amount), 0)
+			FROM transactions t
+			JOIN accounts a ON t.account_id = a.id
+			WHERE a.name LIKE '%SoFi Savings%'
+			  AND t.amount > 0
+			  AND strftime('%Y-%m', t.date) = ?
+		`
+	default:
+		return 0
+	}
+
+	db.DB.QueryRow(query, month).Scan(&total)
+	return total
 }
 
 type TransactionRow struct {
@@ -287,6 +330,9 @@ type GoalResponse struct {
 }
 
 func handleGoals(w http.ResponseWriter, r *http.Request) {
+	// Reconcile goals with actual account data before returning
+	db.ReconcileGoals()
+
 	progress, err := db.GetGoalProgress()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1368,14 +1414,17 @@ func handleInsights(w http.ResponseWriter, r *http.Request) {
 	budgetSummary, _ := db.GetBudgetSummary(month)
 	goalProgress, _ := db.GetGoalProgress()
 
-	// Get savings config
+	// Get savings - use actual transaction data where available
+	// Pre-tax deductions (not in bank statements - must use config)
 	contrib401k := getConfigFloat("savings_401k_per_check", 260) * 2
 	contrib401kMatch := getConfigFloat("savings_401k_match_per_check", 260) * 2
-	contribHSA := getConfigFloat("savings_hsa_per_check", 38) * 2
-	contribRothIRA := getConfigFloat("savings_roth_ira_per_check", 290) * 2
-	contribStocks := getConfigFloat("savings_stocks_per_check", 50) * 2
-	contribCash := getConfigFloat("savings_cash_per_check", 100) * 2
-	employeeSavings := contrib401k + contribHSA + contribRothIRA + contribStocks + contribCash
+
+	// Post-tax contributions - calculate from actual transactions this month
+	contribBetterment := getMonthlyContributions(month, "betterment")
+	contribRobinhood := getMonthlyContributions(month, "robinhood")
+	contribSoFiSavings := getMonthlyContributions(month, "sofi_savings")
+
+	employeeSavings := contrib401k + contribBetterment + contribRobinhood + contribSoFiSavings
 	totalSavingsWithMatch := employeeSavings + contrib401kMatch
 
 	// Get car loan info

@@ -476,6 +476,116 @@ func GetMonthlyIncome() (float64, error) {
 	return income, nil
 }
 
+// ReconcileGoals updates goal current_amount values from actual account data
+// This keeps goals in sync with real-time balances and contributions
+func ReconcileGoals() error {
+	year := time.Now().Format("2006")
+
+	// 1. Emergency Fund → SoFi Savings balance
+	var sofiBalance float64
+	DB.QueryRow("SELECT balance FROM accounts WHERE name = 'SoFi Savings'").Scan(&sofiBalance)
+	if sofiBalance > 0 {
+		DB.Exec(`UPDATE goals SET current_amount = ?, updated_at = CURRENT_TIMESTAMP
+			WHERE name = 'Emergency Fund'`, sofiBalance)
+	}
+
+	// 2. Double Robinhood → Robinhood account balance
+	var robinhoodBalance float64
+	DB.QueryRow("SELECT balance FROM accounts WHERE name = 'Robinhood'").Scan(&robinhoodBalance)
+	if robinhoodBalance > 0 {
+		DB.Exec(`UPDATE goals SET current_amount = ?, updated_at = CURRENT_TIMESTAMP
+			WHERE name = 'Double Robinhood'`, robinhoodBalance)
+	}
+
+	// 3. Roth IRA contributions → Calculate YTD from Betterment transactions
+	// Get total Betterment contributions for the year
+	var bettermentTotal float64
+	DB.QueryRow(`
+		SELECT COALESCE(SUM(ABS(amount)), 0)
+		FROM transactions
+		WHERE LOWER(description) LIKE '%betterment%'
+		  AND amount < 0
+		  AND strftime('%Y', date) = ?
+	`, year).Scan(&bettermentTotal)
+
+	// Split between Roth IRA and HSA based on account balance ratios
+	var rothBalance, hsaBalance float64
+	DB.QueryRow("SELECT balance FROM accounts WHERE type = 'roth_ira'").Scan(&rothBalance)
+	DB.QueryRow("SELECT balance FROM accounts WHERE type = 'hsa'").Scan(&hsaBalance)
+
+	totalBettermentAccounts := rothBalance + hsaBalance
+	rothPct := 0.7 // Default 70% to Roth if no balance data
+	if totalBettermentAccounts > 0 {
+		rothPct = rothBalance / totalBettermentAccounts
+	}
+
+	rothContribYTD := bettermentTotal * rothPct
+	if rothContribYTD > 7000 {
+		rothContribYTD = 7000 // Cap at annual limit
+	}
+
+	// Update the current year's Roth IRA goal
+	goalName := fmt.Sprintf("Max Roth IRA %s", year)
+	DB.Exec(`UPDATE goals SET current_amount = ?, updated_at = CURRENT_TIMESTAMP
+		WHERE name = ?`, rothContribYTD, goalName)
+
+	// 4. HSA contributions
+	hsaContribYTD := bettermentTotal * (1 - rothPct)
+	if hsaContribYTD > 4150 {
+		hsaContribYTD = 4150 // Cap at 2026 individual limit
+	}
+	hsaGoalName := fmt.Sprintf("Max HSA %s", year)
+	DB.Exec(`UPDATE goals SET current_amount = ?, updated_at = CURRENT_TIMESTAMP
+		WHERE name = ?`, hsaContribYTD, hsaGoalName)
+
+	// 5. Pay Off Car → Update from car loan config (debt payoff goal)
+	var carLoanBalance float64
+	DB.QueryRow(`SELECT CAST(value AS REAL) FROM config WHERE key = 'car_loan_balance'`).Scan(&carLoanBalance)
+	if carLoanBalance > 0 {
+		// Car payoff is tracked as "amount paid so far" toward total loan
+		// We need original loan amount to calculate current_amount
+		var originalLoan float64
+		DB.QueryRow("SELECT target_amount FROM goals WHERE name = 'Pay Off Car'").Scan(&originalLoan)
+		if originalLoan > 0 {
+			paidOff := originalLoan - carLoanBalance
+			if paidOff < 0 {
+				paidOff = 0
+			}
+			DB.Exec(`UPDATE goals SET current_amount = ?, updated_at = CURRENT_TIMESTAMP
+				WHERE name = 'Pay Off Car'`, paidOff)
+		}
+	}
+
+	// 6. 401k contributions → Keep config-based (pre-tax, not in bank transactions)
+	// This requires payroll data we don't have, so we estimate based on config
+	contrib401kPerCheck, _ := GetConfig("savings_401k_per_check")
+	var perCheck float64
+	fmt.Sscanf(contrib401kPerCheck, "%f", &perCheck)
+	if perCheck == 0 {
+		perCheck = 260 // Default
+	}
+
+	// Calculate elapsed paychecks this year (bi-weekly = 26/year)
+	now := time.Now()
+	yearStart := time.Date(now.Year(), 1, 1, 0, 0, 0, 0, now.Location())
+	weeksElapsed := now.Sub(yearStart).Hours() / (24 * 7)
+	paychecksElapsed := int(weeksElapsed / 2)
+	if paychecksElapsed > 26 {
+		paychecksElapsed = 26
+	}
+
+	contrib401kYTD := perCheck * float64(paychecksElapsed)
+	if contrib401kYTD > 23500 {
+		contrib401kYTD = 23500 // Cap at 2027 limit
+	}
+
+	contrib401kGoalName := fmt.Sprintf("Max 401k %d", now.Year())
+	DB.Exec(`UPDATE goals SET current_amount = ?, updated_at = CURRENT_TIMESTAMP
+		WHERE name = ?`, contrib401kYTD, contrib401kGoalName)
+
+	return nil
+}
+
 // GetSavingsRate calculates savings rate for a month
 func GetSavingsRate(month string) (float64, error) {
 	income, err := GetMonthlyIncome()
