@@ -116,9 +116,10 @@ func GetSpendingForPeriod(category string, startDate, endDate time.Time) (float6
 // HasAlertBeenSent checks if an alert has already been sent for this category/threshold/period
 func HasAlertBeenSent(category, thresholdType string, periodStart time.Time) (bool, error) {
 	var count int
+	// Use date() function to handle both "2026-12-17" and "2026-12-17T00:00:00Z" formats
 	err := db.DB.QueryRow(`
 		SELECT COUNT(*) FROM budget_alerts
-		WHERE category = ? AND threshold_type = ? AND pay_period_start = ?
+		WHERE category = ? AND threshold_type = ? AND date(pay_period_start) = date(?)
 	`, category, thresholdType, periodStart.Format("2006-01-02")).Scan(&count)
 
 	if err != nil {
@@ -129,9 +130,10 @@ func HasAlertBeenSent(category, thresholdType string, periodStart time.Time) (bo
 
 // RecordAlertSent records that an alert has been sent
 func RecordAlertSent(category, thresholdType string, periodStart time.Time) error {
+	// Store as date-only string for consistent comparison
 	_, err := db.DB.Exec(`
 		INSERT INTO budget_alerts (category, threshold_type, pay_period_start)
-		VALUES (?, ?, ?)
+		VALUES (?, ?, date(?))
 		ON CONFLICT DO NOTHING
 	`, category, thresholdType, periodStart.Format("2006-01-02"))
 	return err

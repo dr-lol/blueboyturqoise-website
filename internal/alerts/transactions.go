@@ -71,15 +71,15 @@ func CheckLargeTransactions(sinceDate time.Time) (int, error) {
 // CheckLowBalance checks if any checking account balance is <= $150
 func CheckLowBalance() (int, error) {
 	rows, err := db.DB.Query(`
-		SELECT id, name, balance
+		SELECT accounts.id, accounts.name, accounts.balance
 		FROM accounts
-		WHERE type = 'checking'
-		  AND balance <= ?
+		WHERE accounts.type = 'checking'
+		  AND accounts.balance <= ?
 		  AND NOT EXISTS (
 			SELECT 1 FROM balance_alerts
-			WHERE account_id = id
-			  AND alert_type = 'low_balance'
-			  AND date(alert_date) = date('now')
+			WHERE balance_alerts.account_id = accounts.id
+			  AND balance_alerts.alert_type = 'low_balance'
+			  AND date(balance_alerts.alert_date) = date('now')
 		  )
 	`, LowBalanceThreshold)
 	if err != nil {
@@ -329,11 +329,15 @@ func CheckSavingsMilestones() (int, error) {
 // Call this after Plaid sync
 func CheckAllTransactionAlerts(sinceDate time.Time) (int, error) {
 	totalAlerts := 0
+	verbose := false // Set to true for debugging
 
 	// Large transactions (alerts channel)
 	n, err := CheckLargeTransactions(sinceDate)
 	if err != nil {
 		fmt.Printf("Warning: large transaction check failed: %v\n", err)
+	}
+	if verbose && n > 0 {
+		fmt.Printf("  [debug] Large transactions: %d\n", n)
 	}
 	totalAlerts += n
 
@@ -342,12 +346,18 @@ func CheckAllTransactionAlerts(sinceDate time.Time) (int, error) {
 	if err != nil {
 		fmt.Printf("Warning: low balance check failed: %v\n", err)
 	}
+	if verbose && n > 0 {
+		fmt.Printf("  [debug] Low balance: %d\n", n)
+	}
 	totalAlerts += n
 
 	// Bill payments (info channel)
 	n, err = CheckBillPayments(sinceDate)
 	if err != nil {
 		fmt.Printf("Warning: bill payment check failed: %v\n", err)
+	}
+	if verbose && n > 0 {
+		fmt.Printf("  [debug] Bill payments: %d\n", n)
 	}
 	totalAlerts += n
 
@@ -356,6 +366,9 @@ func CheckAllTransactionAlerts(sinceDate time.Time) (int, error) {
 	if err != nil {
 		fmt.Printf("Warning: savings transfer check failed: %v\n", err)
 	}
+	if verbose && n > 0 {
+		fmt.Printf("  [debug] Savings transfers: %d\n", n)
+	}
 	totalAlerts += n
 
 	// Goal milestones (info channel)
@@ -363,12 +376,18 @@ func CheckAllTransactionAlerts(sinceDate time.Time) (int, error) {
 	if err != nil {
 		fmt.Printf("Warning: goal milestone check failed: %v\n", err)
 	}
+	if verbose && n > 0 {
+		fmt.Printf("  [debug] Goal milestones: %d\n", n)
+	}
 	totalAlerts += n
 
 	// Savings milestones (info channel)
 	n, err = CheckSavingsMilestones()
 	if err != nil {
 		fmt.Printf("Warning: savings milestone check failed: %v\n", err)
+	}
+	if verbose && n > 0 {
+		fmt.Printf("  [debug] Savings milestones: %d\n", n)
 	}
 	totalAlerts += n
 
